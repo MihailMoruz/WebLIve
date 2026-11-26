@@ -1,0 +1,19 @@
+@layer repair {
+  nav{position:static;display:flex;flex-wrap:wrap;gap:0.75rem;}
+
+  main{display:grid;grid-template-columns:minmax(0,1fr);gap:1rem;width:min(100% - 2rem,72rem);margin-inline:auto;}
+
+  @media (min-width:48rem){
+    main{grid-template-columns:minmax(12rem,1fr) minmax(0,3fr);}
+  }
+
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));gap:1rem;}
+
+  .card{height:auto;overflow:visible;}
+
+  .notice{color:#172033;background:#dce9ff;}
+
+  button{width:auto;min-width:fit-content;padding:0.5rem 1rem;}
+
+  button:focus-visible{outline:3px solid #175cd3;outline-offset:2px;}
+}

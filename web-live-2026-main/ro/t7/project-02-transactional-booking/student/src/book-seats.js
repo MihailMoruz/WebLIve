@@ -1,0 +1,60 @@
+import { UniqueConstraintError } from "sequelize";
+import { BookingExistsError, BookingValidationError, EventNotFoundError, SoldOutError } from "./errors.js";
+
+export async function bookSeats(
+  { sequelize, Event, Booking, BookingAudit },
+  { eventId, attendeeId, seats, afterBookingCreated = async () => {} },
+) {
+  if (!Number.isInteger(seats) || seats < 1) {
+    throw new BookingValidationError("Numărul de locuri trebuie să fie un întreg pozitiv");
+  }
+  if (!eventId || !attendeeId) {
+    throw new BookingValidationError("eventId și attendeeId sunt obligatorii");
+  }
+
+  return sequelize.transaction(async (transaction) => {
+    const event = await Event.findByPk(eventId, { transaction });
+    if (!event) {
+      throw new EventNotFoundError();
+    }
+    if (event.availableSeats < seats) {
+      throw new SoldOutError();
+    }
+
+    const existing = await Booking.findOne({
+      where: { eventId, attendeeId },
+      transaction,
+    });
+    if (existing) {
+      throw new BookingExistsError();
+    }
+
+    event.availableSeats -= seats;
+    await event.save({ transaction });
+
+    let booking;
+    try {
+      booking = await Booking.create(
+        { eventId, attendeeId, seats },
+        { transaction },
+      );
+    } catch (error) {
+      if (error instanceof UniqueConstraintError) {
+        throw new BookingExistsError();
+      }
+      throw error;
+    }
+
+    await afterBookingCreated({ booking, transaction });
+
+    await BookingAudit.create(
+      { bookingId: booking.id, eventId, attendeeId, seats, action: "created" },
+      { transaction },
+    );
+
+    return {
+      booking: booking.get({ plain: true }),
+      event: event.get({ plain: true }),
+    };
+  });
+}
